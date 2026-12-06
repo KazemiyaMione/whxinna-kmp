@@ -5,7 +5,7 @@
   "latestVersionName": "1.0.0",
   "forceUpdate": false,
   "downloadUrl": "https://github.com/KazemiyaMione/whxinna-kmp/releases/latest",
-  "changelog": "首个开源版本 v1.0.0：支持账号/支付宝快捷登录、楼栋房间与蓝牙设备查找、常驻设备绑定、4G/BLE 洗浴启停与实时轮询、支付宝 SDK 充值与免密代扣、Material 3 Expressive 主题定制。",
+  "changelog": "- feat: whxinna-kmp 1.0.0 开源首版",
   "announcement": {
     "id": "notice-default",
     "enabled": false,
