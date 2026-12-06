@@ -5,7 +5,7 @@
   "latestVersionName": "1.0.0",
   "forceUpdate": false,
   "downloadUrl": "https://github.com/KazemiyaMione/whxinna-kmp/releases/latest",
-  "changelog": "- feat: whxinna-kmp 1.0.0 开源首版",
+  "changelog": "- fix(profile): 关于页改用 BitmapFactory 加载 logo，修复滑动到关于页闪退\n- chore(release): sync remote-config for v1.0.0 [skip ci]\n- feat: whxinna-kmp 1.0.0 开源首版",
   "announcement": {
     "id": "notice-default",
     "enabled": false,
