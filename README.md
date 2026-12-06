@@ -80,11 +80,6 @@ python tools/generate_icons.py            # 默认读取 tools/logo_src.jpg
 # 或 python tools/generate_icons.py docs/icon-source.png
 ```
 
-## 关于与开源
-
-「我的」页内置版本信息、GitHub 仓库入口、检查更新、MIT 许可证与免责声明：
-
-![关于与开源](docs/about-preview.png)
 
 ## 版本更新与远程配置
 
@@ -93,24 +88,7 @@ python tools/generate_icons.py            # 默认读取 tools/logo_src.jpg
 - 有新版本时展示更新日志与下载入口；`remote-config.json` 还支持公告（announcement）与停止服务开关（killSwitch）。
 - **不需要手动改版本**：推送 `v*` 标签后，CI 会自动把上述版本信息写回 `remote-config.json` 并提交到默认分支。
 
-## 发版流程（GitHub Actions）
 
-推送 `v*` 标签（如 `v1.0.0`）即可自动：
-
-1. 运行 `:shared:jvmTest` 单元测试；
-2. 编译 `whxinna-kmp-v1.0.0-release.apk`；
-3. 创建 GitHub Release 并上传 APK；
-4. 自动同步 `remote-config.json` 的 `latestVersionCode/latestVersionName/downloadUrl/changelog`，让已安装客户端检测到更新。
-
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
-
-版本号规则：`vMAJOR.MINOR.PATCH` → `versionCode = MAJOR*10000 + MINOR*100 + PATCH`（例如 `v1.2.3` → `10203`）。
-
-如需使用正式签名证书，可在仓库 **Settings → Secrets and variables → Actions** 中配置：
-`KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`（未配置时自动回退调试签名，仅适合测试分发）。
 
 ## 开源协议
 
