@@ -1,0 +1,155 @@
+name: Android CI & Release
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Test & Build Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      # 版本号来源：推 v* tag 时用 tag（如 v1.2.3 -> versionCode 10203）。
+      # 其他触发方式（main push / PR / 手动）使用默认 1.0.0(10000)。
+      - name: Compute version metadata
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VER="${GITHUB_REF_NAME#v}"
+            BASE="${VER%%-*}"
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$BASE"
+            MAJOR="${MAJOR:-1}"; MINOR="${MINOR:-0}"; PATCH="${PATCH:-0}"
+            CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+            echo "APP_VERSION_NAME=${VER}" >> "$GITHUB_ENV"
+            echo "APP_VERSION_CODE=${CODE}" >> "$GITHUB_ENV"
+            echo "ARTIFACT_TAG=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+          else
+            echo "ARTIFACT_TAG=dev-${GITHUB_SHA::8}" >> "$GITHUB_ENV"
+          fi
+
+      # 正式签名：在仓库 Secrets 配置 KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD；
+      # 未配置时自动回退 debug 签名（保证 fork 也能出包）。
+      - name: Decode release keystore (optional)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "${RUNNER_TEMP}/release.jks"
+            echo "SIGNING_STORE_FILE=${RUNNER_TEMP}/release.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Run shared JVM unit tests
+        run: ./gradlew :shared:jvmTest --stacktrace
+
+      - name: Assemble Release APK
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew :androidApp:assembleRelease --stacktrace
+
+      - name: Prepare APK artifact
+        run: |
+          mkdir -p release-artifacts
+          cp androidApp/build/outputs/apk/release/androidApp-release.apk \
+             "release-artifacts/whxinna-kmp-${ARTIFACT_TAG}-release.apk"
+          ls -lh release-artifacts
+
+      - name: Upload Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: whxinna-kmp-${{ env.ARTIFACT_TAG }}
+          path: release-artifacts/*.apk
+          retention-days: 30
+
+      - name: Create GitHub Release (tag push only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-artifacts/*.apk
+          generate_release_notes: true
+
+      # 版本更新时同步 remote-config.json，让已安装的客户端能检测到新版本
+      - name: Sync remote-config.json (tag push only)
+        # 默认分支受保护时推送可能被拒绝：Release 已创建，这里不阻断整条流水线
+        continue-on-error: true
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, urllib.parse
+          tag = os.environ["GITHUB_REF_NAME"]
+          version = tag[1:] if tag.startswith("v") else tag
+          base = version.split("-")[0]
+          parts = (base.split(".") + ["0", "0", "0"])[:3]
+          major, minor, patch = (int(p) if p.isdigit() else 0 for p in parts)
+          code = major * 10000 + minor * 100 + patch
+
+          prev = ""
+          try:
+              prev = subprocess.check_output(
+                  ["git", "describe", "--tags", "--abbrev=0", "HEAD^"], text=True
+              ).strip()
+          except Exception:
+              pass
+          rev = f"{prev}..HEAD" if prev else "HEAD"
+          try:
+              log = subprocess.check_output(
+                  ["git", "log", "--pretty=format:- %s", rev], text=True
+              ).strip()
+          except Exception:
+              log = ""
+          changelog = log[:900] if log else f"发布 {tag}"
+
+          repo = os.environ["GH_REPO"]
+          cfg_path = "remote-config.json"
+          with open(cfg_path, encoding="utf-8") as fh:
+              cfg = json.load(fh)
+          cfg["latestVersionCode"] = code
+          cfg["latestVersionName"] = version
+          cfg["downloadUrl"] = f"https://github.com/{repo}/releases/latest"
+          cfg["changelog"] = changelog
+          with open(cfg_path, "w", encoding="utf-8") as fh:
+              json.dump(cfg, fh, ensure_ascii=False, indent=2)
+              fh.write("\n")
+          print(f"remote-config.json -> {version} ({code})")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add remote-config.json
+          if git diff --cached --quiet; then
+            echo "remote-config.json unchanged"
+          else
+            git commit -m "chore(release): sync remote-config for ${GITHUB_REF_NAME} [skip ci]"
+            git push origin "HEAD:${DEFAULT_BRANCH}"
+          fi

@@ -1,0 +1,28 @@
+.gradle/
+build/
+shared/build/
+androidApp/build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+*.apk
+*.ap_
+*.aab
+*.dex
+.DS_Store
+Thumbs.db
+
+# 本地签名与密钥（永远不要提交）
+*.jks
+*.keystore
+*.p12
+keystore.properties
+signing.properties
+
+# 本地环境与日志
+.env
+.env.*
+*.log
+captures/
+docs/screens/
