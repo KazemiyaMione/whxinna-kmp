@@ -95,7 +95,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -609,13 +608,7 @@ fun ProfileScreen(
         val cfg = uiState.remoteConfig
         AlertDialog(
             onDismissRequest = { showUpdateDialog = false },
-            icon = {
-                Image(
-                    painter = painterResource(R.mipmap.ic_launcher),
-                    contentDescription = "App 图标",
-                    modifier = Modifier.size(48.dp),
-                )
-            },
+            icon = { AppLogoImage(size = 48.dp) },
             title = { Text("发现新版本 v${cfg?.latestVersionName.orEmpty()}", fontWeight = FontWeight.Bold) },
             text = {
                 Column(
@@ -1167,12 +1160,9 @@ fun ProfileScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     ) {
-                                        Image(
-                                            painter = painterResource(R.mipmap.ic_launcher),
-                                            contentDescription = "whxinna-kmp 图标",
-                                            modifier = Modifier
-                                                .size(46.dp)
-                                                .clip(RoundedCornerShape(12.dp)),
+                                        AppLogoImage(
+                                            size = 46.dp,
+                                            modifier = Modifier.clip(RoundedCornerShape(12.dp)),
                                         )
                                         Column(
                                             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -1856,6 +1846,24 @@ private fun openExternalUrl(context: Context, url: String) {
     runCatching {
         context.startActivity(
             Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+}
+
+/** 关于页 logo：直接从资源解码位图，避免 painterResource 对 mipmap 自适应图标 XML 的限制。 */
+@Composable
+private fun AppLogoImage(size: Dp, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val bitmap = remember {
+        runCatching {
+            BitmapFactory.decodeResource(context.resources, R.drawable.ic_launcher_source)
+        }.getOrNull()
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = "whxinna-kmp 图标",
+            modifier = modifier.size(size),
         )
     }
 }

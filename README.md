@@ -80,6 +80,12 @@ python tools/generate_icons.py            # 默认读取 tools/logo_src.jpg
 # 或 python tools/generate_icons.py docs/icon-source.png
 ```
 
+## 关于与开源
+
+「我的」页内置版本信息、GitHub 仓库入口、检查更新、MIT 许可证与免责声明：
+
+![关于与开源](docs/about-preview.png)
+
 ## 版本更新与远程配置
 
 - 应用内「我的 → 关于与开源 → 检查更新」会拉取仓库根目录的 `remote-config.json`
